@@ -10,54 +10,45 @@ on:
 permissions:
   contents: write
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-
 jobs:
   build:
     runs-on: ubuntu-26.04
 
     steps:
+      # Check out repository under $GITHUB_WORKSPACE, so the job can access it
       - uses: actions/checkout@v7
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v7
         with:
-          ref: ${{ github.ref }}
+          python-version: "3.14"
+          architecture: "x64"
+          cache: "pip"
 
-      - name: Set up Zig 0.16.0
+      # Install dependencies with `pip`
+      - name: Install requirements
         run: |
-          archive=zig-x86_64-linux-0.16.0
-          curl --fail --silent --show-error --location --retry 3 \
-            --output "$RUNNER_TEMP/$archive.tar.xz" \
-            "https://ziglang.org/download/0.16.0/$archive.tar.xz"
-          printf '%s  %s\n' '70e49664a74374b48b51e6f3fdfbf437f6395d42509050588bd49abe52ba3d00' \
-            "$RUNNER_TEMP/$archive.tar.xz" | sha256sum --check
-          tar -xJf "$RUNNER_TEMP/$archive.tar.xz" -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/$archive" >> "$GITHUB_PATH"
+          python3 -m pip install --upgrade pip setuptools wheel
+          python3 -m pip install -r requirements.txt
 
-      - name: Build generator
-        run: zig build
-
+      # Generate all statistics images
       - name: Generate images
         run: |
-          mkdir -p generated
-          ./zig-out/bin/github-stats \
-            --overview-output-file generated/overview.svg \
-            --languages-output-file generated/languages.svg
+          python3 --version
+          python3 generate_images.py
         env:
           ACCESS_TOKEN: ${{ secrets.ACCESS_TOKEN }}
-          EXCLUDE_REPOS: ${{ secrets.EXCLUDED }}
-          EXCLUDE_LANGS: ${{ secrets.EXCLUDED_LANGS }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXCLUDED: ${{ secrets.EXCLUDED }}
+          EXCLUDED_LANGS: ${{ secrets.EXCLUDED_LANGS }}
           EXCLUDE_FORKED_REPOS: ${{ secrets.EXCLUDE_FORKED_REPOS }}
-          MAX_RETRIES: "5"
-          SILENT: "true"
 
-      - name: Publish images
-        env:
-          COMMIT_USER_NAME: ${{ secrets.COMMIT_USER_NAME || 'github-actions[bot]' }}
-          COMMIT_USER_EMAIL: ${{ secrets.COMMIT_USER_EMAIL || '41898282+github-actions[bot]@users.noreply.github.com' }}
+      # Commit all changed files to the repository
+      - name: Commit to the repo
         run: |
-          git add -- generated/overview.svg generated/languages.svg
-          if git diff --cached --quiet; then
-            exit 0
-          fi
-          git -c user.name="$COMMIT_USER_NAME" -c user.email="$COMMIT_USER_EMAIL" commit -m 'chore: update stats'
+          git config --global user.name ${{ secrets.COMMIT_USER_NAME }}
+          git config --global user.email ${{ secrets.COMMIT_USER_EMAIL }}
+          git add .
+          # Force the build to succeed, even if no files were changed
+          git commit -m 'chore: update stats' || true
           git push

@@ -51,7 +51,7 @@ ul {
 li {
   display: inline-flex;
   font-size: 12px;
-  margin-right: 1ch;
+  margin-right: 2ch;
   align-items: center;
   flex-wrap: nowrap;
   transform: translateX(-500%);
@@ -65,7 +65,7 @@ li {
 }
 
 div.ellipsis {
-  height: 176px;
+  height: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
 }
