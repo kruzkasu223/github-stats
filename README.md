@@ -16,6 +16,10 @@ repositories you have contributed to, but do not own.
 Generated images automatically switch between GitHub light theme and GitHub
 dark theme.
 
+This copy builds the Zig generator from
+[upstream revision `ef574fa`](https://github.com/jstrieb/github-stats/commit/ef574fae2ce8311f3e1ebb43e07c0c0fae0a41b6)
+with Zig 0.16.0. Run `zig build` from a checkout to build it locally.
+
 ## Background
 
 When someone views a profile on GitHub, it is often because they are curious
@@ -38,21 +42,14 @@ service would be unable to access.
 
 ## Disclaimer
 
-If the project is used with an access token that has sufficient permissions to
-read private repositories, it may leak details about those repositories in
-error messages. For example, the `aiohttp` library—used for asynchronous API
-requests—may include the requested URL in exceptions, which can leak the name
-of private repositories. If there is an exception caused by `aiohttp`, this
-exception will be viewable in the Actions tab of the repository fork, and
-anyone may be able to see the name of one or more private repositories.
+The workflow uses quiet logging because diagnostic output can include
+repository names. Workflow logs in a public repository are public.
 
 Due to some issues with the GitHub statistics API, there are some situations
 where it returns inaccurate results. Specifically, the repository view count
-statistics and total lines of code modified are probably somewhat inaccurate.
-Unexpectedly, these values will become more accurate over time as GitHub
-caches statistics for your repositories. Additionally, repositories that were
-last contributed to more than a year ago may not be included in the statistics
-due to limitations in the results returned by the API.
+statistics and total lines of code modified can be incomplete. Repository
+totals are based on repositories where GitHub records commit contributions for
+the account that owns the access token.
 
 For more information on inaccuracies, see issue
 [#2](https://github.com/jstrieb/github-stats/issues/2),
@@ -66,7 +63,9 @@ For more information on inaccuracies, see issue
 1. Create a personal access token (not the default GitHub Actions token) using
    the instructions
    [here](https://docs.github.com/en/github/authenticating-to-github/creating-a-personal-access-token).
-   Personal access token must have permissions: `read:user` and `repo`. Copy
+   Use a classic token with `read:user` and `repo` permissions. Add
+   `user:email` so the generator can identify your commits by email when it
+   falls back to calculating lines changed from repository history. Copy
    the access token when it is generated – if you lose it, you will have to
    regenerate the token.
    - Some users are reporting that it can take a few minutes for the personal
@@ -86,25 +85,23 @@ For more information on inaccuracies, see issue
    repository secrets.
    - To ignore certain repos, add them (in owner/name format e.g.,
      `jstrieb/github-stats`) separated by commas to a new secret—created as
-     before—called `EXCLUDED`.
+     before—called `EXCLUDED`. The workflow passes it to the generator as
+     `EXCLUDE_REPOS`.
    - To ignore certain languages, add them (separated by commas) to a new
      secret called `EXCLUDED_LANGS`. For example, to exclude HTML and TeX you
      could set the value to `html,tex`.
-   - To show statistics only for "owned" repositories and not forks with
-     contributions, add an environment variable (under the `env` header in the
-     [main
-     workflow](https://github.com/jstrieb/github-stats/blob/master/.github/workflows/main.yml))
-     called `EXCLUDE_FORKED_REPOS` with a value of `true`.
+   - Set the `EXCLUDE_FORKED_REPOS` secret to `true` to restrict repository
+     totals to non-fork repositories owned by the token's account.
    - These other values are added as secrets by default to prevent leaking
      information about private repositories. If you're not worried about that,
      you can change the values directly [in the Actions workflow
-     itself](https://github.com/jstrieb/github-stats/blob/05de1314b870febd44d19ad2f55d5e59d83f5857/.github/workflows/main.yml#L48-L53).
+     itself](.github/workflows/main.yml).
 6. Go to the [Actions
    Page](../../actions?query=workflow%3A"Generate+Stats+Images") and press "Run
    Workflow" on the right side of the screen to generate images for the first
    time.
-   - The images will be automatically regenerated every 24 hours, but they can
-     be regenerated manually by running the workflow this way.
+   - The workflow also regenerates images each Tuesday and on pushes to
+     `master`.
 7. Take a look at the images that have been created in the
    [`generated`](generated) folder.
 8. To add your statistics to your GitHub Profile README, copy and paste the
